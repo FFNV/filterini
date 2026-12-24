@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Таймер для воронки</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#f3efe9);--card:var(--tg-theme-secondary-bg-color,#fff);--text:var(--tg-theme-text-color,#2b1d14);--hint:var(--tg-theme-hint-color,#7d6b5f);--accent:var(--tg-theme-button-color,#6b3f22);--on:var(--tg-theme-button-text-color,#fff)}
+@media(prefers-color-scheme:dark){:root{--bg:var(--tg-theme-bg-color,#1b1410);--card:var(--tg-theme-secondary-bg-color,#281e18);--text:var(--tg-theme-text-color,#f3e9e0);--hint:var(--tg-theme-hint-color,#b5a294);--accent:var(--tg-theme-button-color,#c98d5f);--on:var(--tg-theme-button-text-color,#1b1410)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+main{max-width:420px;margin:auto}
+h1{font-size:20px;margin:0}
+p{margin:4px 0;color:var(--hint)}
+#t{font-size:80px;text-align:center;font-variant-numeric:tabular-nums}
+#now{text-align:center;min-height:24px;margin-bottom:16px;color:var(--text)}
+.btns{display:flex;gap:8px;margin-bottom:16px}
+button{flex:1;height:52px;border-radius:12px;border:1px solid var(--accent);font:inherit;background:none;color:var(--text)}
+#go{background:var(--accent);color:var(--on)}
+ol{list-style:none;margin:0;padding:6px;background:var(--card);border-radius:14px}
+li{display:flex;justify-content:space-between;gap:8px;padding:12px 10px;border-radius:10px}
+select,input,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--hint);background:var(--card);color:var(--text);margin:4px 0 8px}
+#ed{margin-top:16px}
+[hidden]{display:none!important}
+.step{background:var(--card);border-radius:12px;padding:8px;margin:8px 0}
+.row{display:grid;grid-template-columns:1fr 1fr 1.4fr 44px;gap:6px;align-items:end;font-size:13px}
+.row input{margin:0}
+.row button{height:44px}
+.tri{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:13px}
+h1,#info{text-align:center}
+li.on{background:var(--accent);color:var(--on)}
+</style>
+</head>
+<body>
+<main>
+<h1>Таймер для воронки</h1>
+<select id="sel" aria-label="Рецепт"></select>
+<div class="btns"><button id="add">Новый</button><button id="edit">Изменить</button><button id="del">Удалить</button></div>
+<p id="info"></p>
+<div id="t">0:00</div>
+<p id="now" aria-live="polite">Нажмите «Старт»</p>
+<div class="btns"><button id="go">Старт</button><button id="rs">Сброс</button></div>
+<ol id="list"></ol>
+<div id="ed" hidden>
+<label>Название<input id="n"></label>
+<div class="tri"><label>Кофе, г<input id="co" type="number" inputmode="decimal" min="0" step="0.1"></label><label>Вода, г<input id="wt" type="number" inputmode="numeric" min="0"></label><label>Темп., °C<input id="tp" placeholder="88–90"></label><label>Помол, щелчки<input id="gr" type="number" inputmode="numeric" min="0"></label></div>
+<div id="steps"></div>
+<div class="btns"><button id="more">+ Добавить этап</button></div>
+<p id="err" aria-live="polite"></p>
+<div class="btns"><button id="save">Сохранить</button><button id="cancel">Отмена</button></div>
+</div>
+</main>
+<script>
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){tg.ready();tg.expand()}
+const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'30 г кофе, 500 г воды, 88–90 °C',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
+let R=DEF.map(x=>({...x})),id=0,S=[],editing=-1;
+try{const d=JSON.parse(localStorage.getItem('pour'));if(d&&d.R.length){R=d.R;id=d.id||0}}catch(e){}
+const keep=()=>{try{localStorage.setItem('pour',JSON.stringify({R,id}))}catch(e){}};
+function parse(t){const out=[];for(const l of t.split('\n').filter(x=>x.trim())){const q=l.trim().match(/^(\d+):([0-5]\d)\s+(\d+)\s+(.+)$/);if(!q)return null;const s=+q[1]*60+ +q[2];if(out.length&&s<=out[out.length-1][0])return null;out.push([s,q[4],+q[3]?'до '+q[3]+' г':''])}return out.length?out:null}
+const $=i=>document.getElementById(i);
+const f=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+let rows=[];
+let acc=0,start=null,timer=null,cur=-1;
+function buzz(){try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('warning');else if(navigator.vibrate)navigator.vibrate(200)}catch(e){}}
+function draw(){
+const ms=acc+(start?Date.now()-start:0),s=Math.floor(ms/1000);
+$('t').textContent=f(s);
+let i=-1;if(ms>0||start)S.forEach((x,k)=>{if(s>=x[0])i=k});
+if(i===cur)return;
+if(i>0)buzz();
+cur=i;
+$('now').textContent=i<0?'Нажмите «Старт»':S[i][1]+': '+S[i][2];
+rows.forEach((r,k)=>r.classList.toggle('on',k===i));
+}
+function addStep(s,w,name){
+const d=document.createElement('div');d.className='step';
+d.innerHTML='<input class="nm" aria-label="Название этапа" placeholder="Название этапа"><div class="row"><label>Мин<input class="mi" type="number" inputmode="numeric" min="0"></label><label>Сек<input class="se" type="number" inputmode="numeric" min="0" max="59"></label><label>Вода, г<input class="wa" type="number" inputmode="numeric" min="0" placeholder="нет"></label><button aria-label="Удалить этап">×</button></div>';
+const q=c=>d.querySelector(c);
+q('.nm').value=name;q('.mi').value=Math.floor(s/60);q('.se').value=s%60;q('.wa').value=w||'';
+q('button').onclick=()=>d.remove();
+$('steps').appendChild(d)}
+function collect(){return [...$('steps').children].map(d=>{const q=c=>d.querySelector(c).value.trim();return{s:(+q('.mi'))*60+(+q('.se')),w:Math.round(+q('.wa'))||0,n:q('.nm')||'Пролив'}}).sort((a,b)=>a.s-b.s)}
+$('more').onclick=()=>{const l=collect().pop();addStep(l?l.s+40:0,0,'Пролив')};
+function load(){
+id=Math.min(id,R.length-1);const r=R[id];S=parse(r.st)||[];
+$('sel').replaceChildren(...R.map((x,k)=>new Option(x.n,k)));$('sel').value=id;
+$('info').textContent=r.m;
+rows=S.map(x=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=f(x[0])+'  '+x[1];b.textContent=x[2];li.append(a,b);return li});
+$('list').replaceChildren(...rows);
+$('del').disabled=R.length<2;
+cur=-2;$('rs').onclick();keep()}
+function open_(k){editing=k;const r=k<0?{n:'Мой рецепт',m:'15 г кофе, 250 г воды, 92 °C',st:'0:00 40 Предсмачивание\n0:40 150 Первый пролив\n1:20 250 Второй пролив\n2:45 0 Финиш'}:R[k];
+$('n').value=r.n;const g=re=>(r.m.match(re)||[])[1]||'';
+$('co').value=g(/([\d.,]+)\s*г кофе/).replace(',','.');$('wt').value=g(/(\d+)\s*г воды/);$('tp').value=g(/([\d–-]+)\s*°C/);$('gr').value=g(/щелчки: (\d+)/);$('steps').replaceChildren();(parse(r.st)||[]).forEach(x=>addStep(x[0],parseInt(x[2].slice(3))||0,x[1]));$('err').textContent='';$('ed').hidden=false;$('ed').scrollIntoView()}
+$('sel').onchange=()=>{id=+$('sel').value;$('ed').hidden=true;load()};
+$('add').onclick=()=>open_(-1);
+$('edit').onclick=()=>open_(id);
+$('cancel').onclick=()=>$('ed').hidden=true;
+$('save').onclick=()=>{const r={n:$('n').value.trim(),m:[['co',' г кофе'],['wt',' г воды'],['tp',' °C']].filter(x=>$(x[0]).value.trim()).map(x=>$(x[0]).value.trim()+x[1]).join(', ')+($('gr').value.trim()?', щелчки: '+$('gr').value.trim():''),st:collect().map(x=>f(x.s)+' '+x.w+' '+x.n).join('\n')};
+if(!r.n||!parse(r.st)){$('err').textContent='Заполните название и хотя бы один этап. У этапов должно быть разное время.';return}
+if(editing<0){R.push(r);id=R.length-1}else R[editing]=r;
+$('ed').hidden=true;load()};
+let armed=0;
+$('del').onclick=()=>{if(!armed){$('del').textContent='Точно?';armed=setTimeout(()=>{armed=0;$('del').textContent='Удалить'},3000);return}
+clearTimeout(armed);armed=0;$('del').textContent='Удалить';R.splice(id,1);id=0;$('ed').hidden=true;load()};
+$('go').onclick=()=>{
+if(start){acc+=Date.now()-start;start=null;clearInterval(timer);$('go').textContent='Продолжить'}
+else{start=Date.now();timer=setInterval(draw,200);$('go').textContent='Пауза'}
+draw()};
+$('rs').onclick=()=>{clearInterval(timer);acc=0;start=null;$('go').textContent='Старт';draw()};
+load();
+</script>
+</body>
+</html>
