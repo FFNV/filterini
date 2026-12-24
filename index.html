@@ -72,7 +72,7 @@ let audioCtx=null;
 function prepareAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
 // Мягкий двухнотный сигнал при смене этапа и короткая мелодия завершения.
 function tone(freq,when,duration,volume=0.11){if(!audioCtx)return;try{const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.setValueAtTime(freq,when);gain.gain.setValueAtTime(0.0001,when);gain.gain.exponentialRampToValueAtTime(volume,when+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(when);osc.stop(when+duration+0.03)}catch(e){}}
-function stageSound(finalStage){if(!audioCtx)return;const t=audioCtx.currentTime;if(finalStage){tone(784,t,0.18);tone(988,t+0.19,0.24);tone(1175,t+0.43,0.32)}else{tone(587,t,0.12,0.085);tone(784,t+0.11,0.16,0.085)}}
+function stageSound(finalStage){if(!audioCtx)return;const t=audioCtx.currentTime;if(finalStage){tone(784,t,0.26);tone(988,t+0.28,0.32);tone(1175,t+0.62,0.42)}else{tone(587,t,0.18,0.085);tone(784,t+0.16,0.22,0.085)}}
 function buzz(){try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('warning');else if(navigator.vibrate)navigator.vibrate(200)}catch(e){}}
 function draw(){
 const ms=acc+(start?Date.now()-start:0),s=Math.floor(ms/1000);
