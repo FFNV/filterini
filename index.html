@@ -6,8 +6,9 @@
 <title>Таймер для воронки</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:var(--tg-theme-bg-color,#f3efe9);--card:var(--tg-theme-secondary-bg-color,#fff);--text:var(--tg-theme-text-color,#2b1d14);--hint:var(--tg-theme-hint-color,#7d6b5f);--accent:var(--tg-theme-button-color,#6b3f22);--on:var(--tg-theme-button-text-color,#fff)}
-@media(prefers-color-scheme:dark){:root{--bg:var(--tg-theme-bg-color,#1b1410);--card:var(--tg-theme-secondary-bg-color,#281e18);--text:var(--tg-theme-text-color,#f3e9e0);--hint:var(--tg-theme-hint-color,#b5a294);--accent:var(--tg-theme-button-color,#c98d5f);--on:var(--tg-theme-button-text-color,#1b1410)}}
+:root{--bg:#f3efe9;--card:#fff;--text:#2b1d14;--hint:#7d6b5f;--accent:#6b3f22;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b1410;--card:#281e18;--text:#f3e9e0;--hint:#b5a294;--accent:#c98d5f;--on:#1b1410}}
+:root[data-theme=dark]{--bg:#1b1410;--card:#281e18;--text:#f3e9e0;--hint:#b5a294;--accent:#c98d5f;--on:#1b1410}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 main{max-width:420px;margin:auto}
@@ -53,7 +54,7 @@ li.on{background:var(--accent);color:var(--on)}
 </main>
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp;
-if(tg){tg.ready();tg.expand()}
+if(tg){tg.ready();tg.expand();if(tg.platform&&tg.platform!=='unknown')document.documentElement.dataset.theme=tg.colorScheme}
 const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'30 г кофе, 500 г воды, 88–90 °C',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
 let R=DEF.map(x=>({...x})),id=0,S=[],editing=-1;
 try{const d=JSON.parse(localStorage.getItem('pour'));if(d&&d.R.length){R=d.R;id=d.id||0}}catch(e){}
