@@ -19,8 +19,6 @@ p{margin:4px 0;color:var(--hint)}
 .btns{display:flex;gap:8px;margin-bottom:16px}
 button{flex:1;height:52px;border-radius:12px;border:1px solid var(--accent);font:inherit;background:none;color:var(--text)}
 #go{background:var(--accent);color:var(--on)}
-.sound-row{display:flex;justify-content:center;margin:-7px 0 12px}
-#sound{flex:0 1 180px;height:40px;font-size:14px}
 ol{list-style:none;margin:0;padding:6px;background:var(--card);border-radius:14px}
 li{display:flex;justify-content:space-between;gap:8px;padding:12px 10px;border-radius:10px}
 select,input,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--hint);background:var(--card);color:var(--text);margin:4px 0 8px}
@@ -46,7 +44,6 @@ li.on{background:var(--accent);color:var(--on)}
 <div id="t">0:00</div>
 <p id="now" aria-live="polite">Нажмите «Старт»</p>
 <div class="btns"><button id="go">Старт</button><button id="rs">Сброс</button></div>
-<div class="sound-row"><button id="sound" type="button" aria-pressed="true">🔔 Звук: включён</button></div>
 <ol id="list"></ol>
 <div id="ed" hidden>
 <label>Название<input id="n"></label>
@@ -71,13 +68,11 @@ const $=i=>document.getElementById(i);
 const f=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 let rows=[];
 let acc=0,start=null,timer=null,cur=-1;
-let soundOn=true,audioCtx=null;
-try{soundOn=localStorage.getItem('pour-sound')!=='off'}catch(e){}
-function updateSoundButton(){$('sound').textContent=soundOn?'🔔 Звук: включён':'🔕 Звук: выключен';$('sound').setAttribute('aria-pressed',String(soundOn))}
-function prepareAudio(){if(!soundOn)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
-function tone(freq,when,duration){if(!soundOn||!audioCtx)return;try{const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(0.0001,when);gain.gain.exponentialRampToValueAtTime(0.16,when+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(when);osc.stop(when+duration+0.02)}catch(e){}}
-function stageSound(finalStage){if(!soundOn||!audioCtx)return;const t=audioCtx.currentTime;if(finalStage){tone(880,t,0.13);tone(880,t+0.2,0.16)}else{tone(660,t,0.13)}}
-$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('pour-sound',soundOn?'on':'off')}catch(e){}if(soundOn)prepareAudio();updateSoundButton()};
+let audioCtx=null;
+function prepareAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
+// Мягкий двухнотный сигнал при смене этапа и короткая мелодия завершения.
+function tone(freq,when,duration,volume=0.11){if(!audioCtx)return;try{const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.setValueAtTime(freq,when);gain.gain.setValueAtTime(0.0001,when);gain.gain.exponentialRampToValueAtTime(volume,when+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(when);osc.stop(when+duration+0.03)}catch(e){}}
+function stageSound(finalStage){if(!audioCtx)return;const t=audioCtx.currentTime;if(finalStage){tone(784,t,0.18);tone(988,t+0.19,0.24);tone(1175,t+0.43,0.32)}else{tone(587,t,0.12,0.085);tone(784,t+0.11,0.16,0.085)}}
 function buzz(){try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('warning');else if(navigator.vibrate)navigator.vibrate(200)}catch(e){}}
 function draw(){
 const ms=acc+(start?Date.now()-start:0),s=Math.floor(ms/1000);
@@ -88,6 +83,8 @@ if(i>0){buzz();stageSound(i===S.length-1);}
 cur=i;
 $('now').textContent=i<0?'Нажмите «Старт»':S[i][1]+': '+S[i][2];
 rows.forEach((r,k)=>r.classList.toggle('on',k===i));
+// Последний этап — финишная отметка: фиксируем время и останавливаем секундомер.
+if(i===S.length-1&&S.length>1&&start){acc=S[i][0]*1000;start=null;clearInterval(timer);$('t').textContent=f(S[i][0]);$('now').textContent='Заваривание завершено';$('go').textContent='Готово';$('go').disabled=true;}
 }
 function addStep(s,w,name){
 const d=document.createElement('div');d.className='step';
@@ -125,8 +122,7 @@ prepareAudio();
 if(start){acc+=Date.now()-start;start=null;clearInterval(timer);$('go').textContent='Продолжить'}
 else{start=Date.now();timer=setInterval(draw,200);$('go').textContent='Пауза'}
 draw()};
-$('rs').onclick=()=>{clearInterval(timer);acc=0;start=null;$('go').textContent='Старт';draw()};
-updateSoundButton();
+$('rs').onclick=()=>{clearInterval(timer);acc=0;start=null;$('go').disabled=false;$('go').textContent='Старт';draw()};
 load();
 </script>
 </body>
