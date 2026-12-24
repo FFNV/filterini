@@ -57,11 +57,12 @@ li.on{background:var(--accent);color:var(--on)}
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp;
 if(tg){tg.ready();tg.expand();if(tg.platform&&tg.platform!=='unknown')document.documentElement.dataset.theme=tg.colorScheme}
-const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'30 г кофе, 500 г воды, 88–90 °C, щелчки: 18',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
+const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'кофе: 30г · вода: 500г · температура: 88–90°C · щелчки: 18',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
 let R=DEF.map(x=>({...x})),id=0,S=[],editing=-1;
 try{const d=JSON.parse(localStorage.getItem('pour'));if(d&&d.R.length){R=d.R;id=d.id||0}}catch(e){}
 R.forEach(r=>{if(r.n===DEF[0].n&&r.m==='30 г кофе, 500 г воды, 88–90 °C')r.m=DEF[0].m});
 const keep=()=>{try{localStorage.setItem('pour',JSON.stringify({R,id}))}catch(e){}};
+function meta(m){const pick=(a,b)=>{const x=m.match(a)||m.match(b);return x?(x[1]||x[2]||''):''};const c=pick(/кофе:\s*([\d.,]+)\s*г/i,/([\d.,]+)\s*г\s*кофе/i);const w=pick(/вода:\s*([\d.,]+)\s*г/i,/(\d+)\s*г\s*воды/i);const t=pick(/температура:\s*([\d–-]+)\s*°?C?/i,/([\d–-]+)\s*°C/i);const g=pick(/щелчки:\s*(\d+)/i,/помол[^,]*[, :]\s*(\d+)/i);return [['кофе',c,'г'],['вода',w,'г'],['температура',t,'°C'],['щелчки',g,'']].filter(x=>x[1]).map(x=>x[0]+': '+x[1]+x[2]).join(' · ')}
 function parse(t){const out=[];for(const l of t.split('\n').filter(x=>x.trim())){const q=l.trim().match(/^(\d+):([0-5]\d)\s+(\d+)\s+(.+)$/);if(!q)return null;const s=+q[1]*60+ +q[2];if(out.length&&s<=out[out.length-1][0])return null;out.push([s,q[4],+q[3]?'до '+q[3]+' г':''])}return out.length?out:null}
 const $=i=>document.getElementById(i);
 const f=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -90,19 +91,19 @@ $('more').onclick=()=>{const l=collect().pop();addStep(l?l.s+40:0,0,'Проли�
 function load(){
 id=Math.min(id,R.length-1);const r=R[id];S=parse(r.st)||[];
 $('sel').replaceChildren(...R.map((x,k)=>new Option(x.n,k)));$('sel').value=id;
-$('info').textContent=r.m;
+$('info').textContent=meta(r.m);
 rows=S.map(x=>{const li=document.createElement('li');li.append(...[f(x[0]),x[1],x[2]].map(v=>{const e=document.createElement('span');e.textContent=v;return e}));return li});
 $('list').replaceChildren(...rows);
 $('del').disabled=R.length<2;
 cur=-2;$('rs').onclick();keep()}
 function open_(k){editing=k;const r=k<0?{n:'Мой рецепт',m:'15 г кофе, 250 г воды, 92 °C',st:'0:00 40 Предсмачивание\n0:40 150 Первый пролив\n1:20 250 Второй пролив\n2:45 0 Финиш'}:R[k];
 $('n').value=r.n;const g=re=>(r.m.match(re)||[])[1]||'';
-$('co').value=g(/([\d.,]+)\s*г кофе/).replace(',','.');$('wt').value=g(/(\d+)\s*г воды/);$('tp').value=g(/([\d–-]+)\s*°C/);$('gr').value=g(/щелчки: (\d+)/);$('steps').replaceChildren();(parse(r.st)||[]).forEach(x=>addStep(x[0],parseInt(x[2].slice(3))||0,x[1]));$('err').textContent='';$('ed').hidden=false;$('ed').scrollIntoView()}
+$('co').value=(g(/кофе:\s*([\d.,]+)\s*г/i)||g(/([\d.,]+)\s*г кофе/i)).replace(',','.');$('wt').value=g(/вода:\s*(\d+)\s*г/i)||g(/(\d+)\s*г воды/i);$('tp').value=g(/температура:\s*([\d–-]+)/i)||g(/([\d–-]+)\s*°C/i);$('gr').value=g(/щелчки:\s*(\d+)/i);$('steps').replaceChildren();(parse(r.st)||[]).forEach(x=>addStep(x[0],parseInt(x[2].slice(3))||0,x[1]));$('err').textContent='';$('ed').hidden=false;$('ed').scrollIntoView()}
 $('sel').onchange=()=>{id=+$('sel').value;$('ed').hidden=true;load()};
 $('add').onclick=()=>open_(-1);
 $('edit').onclick=()=>open_(id);
 $('cancel').onclick=()=>$('ed').hidden=true;
-$('save').onclick=()=>{const r={n:$('n').value.trim(),m:[['co',' г кофе'],['wt',' г воды'],['tp',' °C']].filter(x=>$(x[0]).value.trim()).map(x=>$(x[0]).value.trim()+x[1]).join(', ')+($('gr').value.trim()?', щелчки: '+$('gr').value.trim():''),st:collect().map(x=>f(x.s)+' '+x.w+' '+x.n).join('\n')};
+$('save').onclick=()=>{const r={n:$('n').value.trim(),m:[['кофе','co','г'],['вода','wt','г'],['температура','tp','°C'],['щелчки','gr','']].filter(x=>$(x[1]).value.trim()).map(x=>x[0]+': '+$(x[1]).value.trim()+x[2]).join(' · '),st:collect().map(x=>f(x.s)+' '+x.w+' '+x.n).join('\n')};
 if(!r.n||!parse(r.st)){$('err').textContent='Заполните название и хотя бы один этап. У этапов должно быть разное время.';return}
 if(editing<0){R.push(r);id=R.length-1}else R[editing]=r;
 $('ed').hidden=true;load()};
