@@ -10,7 +10,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b1410;--card:#281e18;--text:#f3e9e0;--hint:#b5a294;--accent:#c98d5f;--on:#1b1410}}
 :root[data-theme=dark]{--bg:#1b1410;--card:#281e18;--text:#f3e9e0;--hint:#b5a294;--accent:#c98d5f;--on:#1b1410}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:calc(16px + max(env(safe-area-inset-top), var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))) 16px calc(16px + env(safe-area-inset-bottom))}
 main{max-width:420px;margin:auto}
 h1{font-size:20px;margin:0}
 p{margin:4px 0;color:var(--hint)}
@@ -30,6 +30,9 @@ select,input,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;bo
 .row button{height:44px}
 .tri{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:13px}
 h1,#info{text-align:center}
+input,select{font-size:16px!important}
+#list li{display:grid;grid-template-columns:3.2em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+#list li span:last-child{text-align:right;white-space:nowrap}
 li.on{background:var(--accent);color:var(--on)}
 </style>
 </head>
@@ -55,9 +58,10 @@ li.on{background:var(--accent);color:var(--on)}
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp;
 if(tg){tg.ready();tg.expand();if(tg.platform&&tg.platform!=='unknown')document.documentElement.dataset.theme=tg.colorScheme}
-const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'30 г кофе, 500 г воды, 88–90 °C',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
+const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'30 г кофе, 500 г воды, 88–90 °C, щелчки: 18',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
 let R=DEF.map(x=>({...x})),id=0,S=[],editing=-1;
 try{const d=JSON.parse(localStorage.getItem('pour'));if(d&&d.R.length){R=d.R;id=d.id||0}}catch(e){}
+R.forEach(r=>{if(r.n===DEF[0].n&&r.m==='30 г кофе, 500 г воды, 88–90 °C')r.m=DEF[0].m});
 const keep=()=>{try{localStorage.setItem('pour',JSON.stringify({R,id}))}catch(e){}};
 function parse(t){const out=[];for(const l of t.split('\n').filter(x=>x.trim())){const q=l.trim().match(/^(\d+):([0-5]\d)\s+(\d+)\s+(.+)$/);if(!q)return null;const s=+q[1]*60+ +q[2];if(out.length&&s<=out[out.length-1][0])return null;out.push([s,q[4],+q[3]?'до '+q[3]+' г':''])}return out.length?out:null}
 const $=i=>document.getElementById(i);
@@ -88,7 +92,7 @@ function load(){
 id=Math.min(id,R.length-1);const r=R[id];S=parse(r.st)||[];
 $('sel').replaceChildren(...R.map((x,k)=>new Option(x.n,k)));$('sel').value=id;
 $('info').textContent=r.m;
-rows=S.map(x=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=f(x[0])+'  '+x[1];b.textContent=x[2];li.append(a,b);return li});
+rows=S.map(x=>{const li=document.createElement('li');li.append(...[f(x[0]),x[1],x[2]].map(v=>{const e=document.createElement('span');e.textContent=v;return e}));return li});
 $('list').replaceChildren(...rows);
 $('del').disabled=R.length<2;
 cur=-2;$('rs').onclick();keep()}
