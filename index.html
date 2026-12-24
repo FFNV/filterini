@@ -19,6 +19,8 @@ p{margin:4px 0;color:var(--hint)}
 .btns{display:flex;gap:8px;margin-bottom:16px}
 button{flex:1;height:52px;border-radius:12px;border:1px solid var(--accent);font:inherit;background:none;color:var(--text)}
 #go{background:var(--accent);color:var(--on)}
+.sound-row{display:flex;justify-content:center;margin:-7px 0 12px}
+#sound{flex:0 1 180px;height:40px;font-size:14px}
 ol{list-style:none;margin:0;padding:6px;background:var(--card);border-radius:14px}
 li{display:flex;justify-content:space-between;gap:8px;padding:12px 10px;border-radius:10px}
 select,input,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--hint);background:var(--card);color:var(--text);margin:4px 0 8px}
@@ -44,10 +46,11 @@ li.on{background:var(--accent);color:var(--on)}
 <div id="t">0:00</div>
 <p id="now" aria-live="polite">Нажмите «Старт»</p>
 <div class="btns"><button id="go">Старт</button><button id="rs">Сброс</button></div>
+<div class="sound-row"><button id="sound" type="button" aria-pressed="true">🔔 Звук: включён</button></div>
 <ol id="list"></ol>
 <div id="ed" hidden>
 <label>Название<input id="n"></label>
-<div class="tri"><label>Кофе, г<input id="co" type="number" inputmode="decimal" min="0" step="0.1"></label><label>Вода, г<input id="wt" type="number" inputmode="numeric" min="0"></label><label>Темп., °C<input id="tp" placeholder="88–90"></label><label>Помол, щелчки<input id="gr" type="number" inputmode="numeric" min="0"></label></div>
+<div class="tri"><label>Кофе, г<input id="co" type="number" inputmode="decimal" min="0" step="0.1"></label><label>Вода, г<input id="wt" type="number" inputmode="numeric" min="0"></label><label>°C<input id="tp" placeholder="88–90"></label><label>Помол<input id="gr" type="number" inputmode="numeric" min="0"></label></div>
 <div id="steps"></div>
 <div class="btns"><button id="more">+ Добавить этап</button></div>
 <p id="err" aria-live="polite"></p>
@@ -57,24 +60,31 @@ li.on{background:var(--accent);color:var(--on)}
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp;
 if(tg){tg.ready();tg.expand();if(tg.platform&&tg.platform!=='unknown')document.documentElement.dataset.theme=tg.colorScheme}
-const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'кофе: 30г · вода: 500г · температура: 88–90°C · щелчки: 18',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
+const DEF=[{n:'Бразилия, эспрессо-обжарка',m:'кофе: 30г · вода: 500г · 88–90°C · помол: 18',st:'0:00 70 Предсмачивание\n0:40 200 Первый пролив\n1:15 350 Второй пролив\n1:50 500 Третий пролив\n3:00 0 Финиш'}];
 let R=DEF.map(x=>({...x})),id=0,S=[],editing=-1;
 try{const d=JSON.parse(localStorage.getItem('pour'));if(d&&d.R.length){R=d.R;id=d.id||0}}catch(e){}
 R.forEach(r=>{if(r.n===DEF[0].n&&r.m==='30 г кофе, 500 г воды, 88–90 °C')r.m=DEF[0].m});
 const keep=()=>{try{localStorage.setItem('pour',JSON.stringify({R,id}))}catch(e){}};
-function meta(m){const pick=(a,b)=>{const x=m.match(a)||m.match(b);return x?(x[1]||x[2]||''):''};const c=pick(/кофе:\s*([\d.,]+)\s*г/i,/([\d.,]+)\s*г\s*кофе/i);const w=pick(/вода:\s*([\d.,]+)\s*г/i,/(\d+)\s*г\s*воды/i);const t=pick(/температура:\s*([\d–-]+)\s*°?C?/i,/([\d–-]+)\s*°C/i);const g=pick(/щелчки:\s*(\d+)/i,/помол[^,]*[, :]\s*(\d+)/i);return [['кофе',c,'г'],['вода',w,'г'],['температура',t,'°C'],['щелчки',g,'']].filter(x=>x[1]).map(x=>x[0]+': '+x[1]+x[2]).join(' · ')}
+function meta(m){const pick=(a,b)=>{const x=m.match(a)||m.match(b);return x?(x[1]||x[2]||''):''};const c=pick(/кофе:\s*([\d.,]+)\s*г/i,/([\d.,]+)\s*г\s*кофе/i);const w=pick(/вода:\s*([\d.,]+)\s*г/i,/(\d+)\s*г\s*воды/i);const t=pick(/температура:\s*([\d–-]+)\s*°?C?/i,/([\d–-]+)\s*°C/i);const g=pick(/помол:\s*(\d+)/i,/щелчки:\s*(\d+)/i);return [['кофе',c,'г'],['вода',w,'г']].filter(x=>x[1]).map(x=>x[0]+': '+x[1]+x[2]).concat(t?[t+'°C']:[]).concat(g?['помол: '+g]:[]).join(' · ')}
 function parse(t){const out=[];for(const l of t.split('\n').filter(x=>x.trim())){const q=l.trim().match(/^(\d+):([0-5]\d)\s+(\d+)\s+(.+)$/);if(!q)return null;const s=+q[1]*60+ +q[2];if(out.length&&s<=out[out.length-1][0])return null;out.push([s,q[4],+q[3]?'до '+q[3]+' г':''])}return out.length?out:null}
 const $=i=>document.getElementById(i);
 const f=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 let rows=[];
 let acc=0,start=null,timer=null,cur=-1;
+let soundOn=true,audioCtx=null;
+try{soundOn=localStorage.getItem('pour-sound')!=='off'}catch(e){}
+function updateSoundButton(){$('sound').textContent=soundOn?'🔔 Звук: включён':'🔕 Звук: выключен';$('sound').setAttribute('aria-pressed',String(soundOn))}
+function prepareAudio(){if(!soundOn)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
+function tone(freq,when,duration){if(!soundOn||!audioCtx)return;try{const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(0.0001,when);gain.gain.exponentialRampToValueAtTime(0.16,when+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(when);osc.stop(when+duration+0.02)}catch(e){}}
+function stageSound(finalStage){if(!soundOn||!audioCtx)return;const t=audioCtx.currentTime;if(finalStage){tone(880,t,0.13);tone(880,t+0.2,0.16)}else{tone(660,t,0.13)}}
+$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('pour-sound',soundOn?'on':'off')}catch(e){}if(soundOn)prepareAudio();updateSoundButton()};
 function buzz(){try{if(tg&&tg.isVersionAtLeast('6.1'))tg.HapticFeedback.notificationOccurred('warning');else if(navigator.vibrate)navigator.vibrate(200)}catch(e){}}
 function draw(){
 const ms=acc+(start?Date.now()-start:0),s=Math.floor(ms/1000);
 $('t').textContent=f(s);
 let i=-1;if(ms>0||start)S.forEach((x,k)=>{if(s>=x[0])i=k});
 if(i===cur)return;
-if(i>0)buzz();
+if(i>0){buzz();stageSound(i===S.length-1);}
 cur=i;
 $('now').textContent=i<0?'Нажмите «Старт»':S[i][1]+': '+S[i][2];
 rows.forEach((r,k)=>r.classList.toggle('on',k===i));
@@ -98,12 +108,12 @@ $('del').disabled=R.length<2;
 cur=-2;$('rs').onclick();keep()}
 function open_(k){editing=k;const r=k<0?{n:'Мой рецепт',m:'15 г кофе, 250 г воды, 92 °C',st:'0:00 40 Предсмачивание\n0:40 150 Первый пролив\n1:20 250 Второй пролив\n2:45 0 Финиш'}:R[k];
 $('n').value=r.n;const g=re=>(r.m.match(re)||[])[1]||'';
-$('co').value=(g(/кофе:\s*([\d.,]+)\s*г/i)||g(/([\d.,]+)\s*г кофе/i)).replace(',','.');$('wt').value=g(/вода:\s*(\d+)\s*г/i)||g(/(\d+)\s*г воды/i);$('tp').value=g(/температура:\s*([\d–-]+)/i)||g(/([\d–-]+)\s*°C/i);$('gr').value=g(/щелчки:\s*(\d+)/i);$('steps').replaceChildren();(parse(r.st)||[]).forEach(x=>addStep(x[0],parseInt(x[2].slice(3))||0,x[1]));$('err').textContent='';$('ed').hidden=false;$('ed').scrollIntoView()}
+$('co').value=(g(/кофе:\s*([\d.,]+)\s*г/i)||g(/([\d.,]+)\s*г кофе/i)).replace(',','.');$('wt').value=g(/вода:\s*(\d+)\s*г/i)||g(/(\d+)\s*г воды/i);$('tp').value=g(/температура:\s*([\d–-]+)/i)||g(/([\d–-]+)\s*°C/i);$('gr').value=g(/помол:\s*(\d+)/i)||g(/щелчки:\s*(\d+)/i);$('steps').replaceChildren();(parse(r.st)||[]).forEach(x=>addStep(x[0],parseInt(x[2].slice(3))||0,x[1]));$('err').textContent='';$('ed').hidden=false;$('ed').scrollIntoView()}
 $('sel').onchange=()=>{id=+$('sel').value;$('ed').hidden=true;load()};
 $('add').onclick=()=>open_(-1);
 $('edit').onclick=()=>open_(id);
 $('cancel').onclick=()=>$('ed').hidden=true;
-$('save').onclick=()=>{const r={n:$('n').value.trim(),m:[['кофе','co','г'],['вода','wt','г'],['температура','tp','°C'],['щелчки','gr','']].filter(x=>$(x[1]).value.trim()).map(x=>x[0]+': '+$(x[1]).value.trim()+x[2]).join(' · '),st:collect().map(x=>f(x.s)+' '+x.w+' '+x.n).join('\n')};
+$('save').onclick=()=>{const r={n:$('n').value.trim(),m:[['кофе','co','г'],['вода','wt','г']].filter(x=>$(x[1]).value.trim()).map(x=>x[0]+': '+$(x[1]).value.trim()+x[2]).concat($('tp').value.trim()?[$('tp').value.trim()+'°C']:[]).concat($('gr').value.trim()?['помол: '+$('gr').value.trim()]:[]).join(' · '),st:collect().map(x=>f(x.s)+' '+x.w+' '+x.n).join('\n')};
 if(!r.n||!parse(r.st)){$('err').textContent='Заполните название и хотя бы один этап. У этапов должно быть разное время.';return}
 if(editing<0){R.push(r);id=R.length-1}else R[editing]=r;
 $('ed').hidden=true;load()};
@@ -111,10 +121,12 @@ let armed=0;
 $('del').onclick=()=>{if(!armed){$('del').textContent='Точно?';armed=setTimeout(()=>{armed=0;$('del').textContent='Удалить'},3000);return}
 clearTimeout(armed);armed=0;$('del').textContent='Удалить';R.splice(id,1);id=0;$('ed').hidden=true;load()};
 $('go').onclick=()=>{
+prepareAudio();
 if(start){acc+=Date.now()-start;start=null;clearInterval(timer);$('go').textContent='Продолжить'}
 else{start=Date.now();timer=setInterval(draw,200);$('go').textContent='Пауза'}
 draw()};
 $('rs').onclick=()=>{clearInterval(timer);acc=0;start=null;$('go').textContent='Старт';draw()};
+updateSoundButton();
 load();
 </script>
 </body>
